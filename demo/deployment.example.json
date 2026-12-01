@@ -1,0 +1,8 @@
+{
+  "classes": [],
+  "models": [
+    {"name": "Dense teacher", "path": "weights/teacher_torchscript.pt", "temperature": 1.0},
+    {"name": "Global pruning", "path": "weights/global_torchscript.pt", "temperature": 1.0},
+    {"name": "RGP", "path": "weights/rgp_torchscript.pt", "temperature": 1.0}
+  ]
+}
