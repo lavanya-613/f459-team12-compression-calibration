@@ -80,7 +80,7 @@ Choose the feasible candidate with the lowest $J$. Accept only a decrease greate
 All sparse allocations use the recovered global model as the common parent. The global-pruning baseline is the recovered parent itself. RGP, clean-only, and random allocation are post-recovery searches; no additional recovery training is applied. This run uses seed 0 only, with no allocation transfer to other seeds. Masks and exported nonzeros are audited at fixed $K$.
 \begin{figure*}[t]
 \centering\resizebox{\textwidth}{!}{\input{figures/architecture.tex}}
-\caption{Full experiment workflow. The fine-tuned DeiT-Small teacher supplies the PTQ, pruning/RGP, and paired Tiny-student branches. Allocation search uses development images only after global-pruning recovery; temperature fitting uses a separate development partition of the training set. Held-out test scores do not feed back into search.}
+\caption{Full experiment workflow. The fine-tuned DeiT-Small teacher supplies the PTQ, pruning/RGP, and paired Tiny-student branches; dashed arrows show teacher logits used only for KD. Allocation search uses development images only after global-pruning recovery; temperature fitting uses a separate development partition of the training set. Held-out test scores do not feed back into search.}
 \end{figure*}
 \section{Baselines and Diagnostic Evaluation}
 \subsection{Primary and contextual arms}
