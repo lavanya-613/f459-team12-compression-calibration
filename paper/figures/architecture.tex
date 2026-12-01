@@ -1,0 +1,28 @@
+\begin{tikzpicture}[font=\sffamily\scriptsize,>=Latex,
+box/.style={draw,rounded corners,align=center,text width=2.35cm,minimum height=0.9cm,inner sep=4pt},
+wide/.style={draw,rounded corners,align=center,text width=3.2cm,minimum height=0.9cm,inner sep=4pt},
+flow/.style={->,thick}]
+\node[wide,fill=blue!7] (teacher) at (0,0) {ImageNet-pretrained DeiT-Small\\20-epoch CIFAR-100 teacher};
+\node[box,fill=teal!10] (ptq) at (4.2,1.45) {Weight-only INT8 PTQ\\no additional training};
+\node[box,fill=green!8] (prune) at (4.2,0) {Global magnitude pruning\\fixed byte budget};
+\node[box,fill=green!14] (recover) at (7.5,0) {Fixed-mask recovery\\10 epochs};
+\node[box,fill=orange!12] (rgp) at (10.8,0) {Post-recovery RGP\\same survivor count $K$};
+\node[box,fill=blue!6] (ce) at (4.2,-1.45) {DeiT-Tiny\\cross-entropy only};
+\node[box,fill=blue!12] (kd) at (7.5,-1.45) {DeiT-Tiny\\knowledge distillation};
+\node[wide,fill=gray!8] (eval) at (10.8,-1.65) {Export, reload, verify bytes\\Clean test subset + 75 CIFAR-100-C conditions};
+\node[box,fill=yellow!12] (cal) at (7.5,-2.95) {Temperature fit on training\\development partition};
+\node[box,fill=gray!8] (ctrl) at (4.2,-2.95) {Clean-only + random controls\\same recovered parent and $K$};
+\draw[flow] (teacher.east) -- (ptq.west);
+\draw[flow] (teacher.east) -- (prune.west);
+\draw[flow] (teacher.east) -- (ce.west);
+\draw[flow] (teacher.east) -- (kd.west);
+\draw[flow] (prune) -- (recover);
+\draw[flow] (recover) -- (rgp);
+\draw[flow] (recover.south) |- (ctrl.west);
+\draw[flow] (ptq.east) -| (eval.north west);
+\draw[flow] (rgp.south) |- (eval.north);
+\draw[flow] (ce.east) -| (eval.west);
+\draw[flow] (kd.east) -| (eval.west);
+\draw[flow] (ctrl.east) -- (cal.west);
+\draw[flow] (cal.east) -- (eval.south);
+\end{tikzpicture}
