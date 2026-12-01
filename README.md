@@ -14,7 +14,9 @@ The Colab notebooks are numbered and should be run in order when reproducing fro
 - `implementation/`: reusable Python modules embedded or used by each notebook.
 - `scripts/reproduce_table.py`: CPU utility that recreates the raw/scaled summary tables from the locked manifest and saved logits.
 - `scripts/demo.py`: offline Streamlit inference demo. The repository does not include TorchScript model exports or `deployment.json`; live inference must be verified after those are supplied.
-- `paper/results/main_table.tex` and `results/summary.csv`: compact reported results, not raw logits.
+- `paper/`: CVPR paper and supplementary sources, bibliography, generated results table.
+  The current `main.tex` includes the final abstract, RQ3 wording, full workflow figure caption, measured table, and latest findings. It compiles in the Codex LaTeX editor. The repo does not include a report PDF because available PDF exports predate these source edits.
+- `F459_TermII_Team_12_final.pptx`: final presentation deck supplied by the team.
 - `environment/seed0_training_environment.json`: recorded teacher-training environment from the supplied Drive archive.
 
 ## Run the notebooks
@@ -23,7 +25,7 @@ The Colab notebooks are numbered and should be run in order when reproducing fro
 2. Continue with Steps 2–7 in numeric order, using the same shared Drive project. On another account, update each notebook's `PROJECT_ROOT` cell to the actual shared-folder or shortcut path. Preserve the existing split, seed, and run configuration.
 3. Step 7 requires the completed model exports, CIFAR-100-C arrays, and Drive manifests. Its locked evaluation uses the fixed 2,000-image test subset and all 75 corruption/severity conditions. Raw scores are primary; temperature-scaled scores are secondary diagnostics fitted on a CIFAR-100 training-development partition.
 
-The saved student and RGP results are summarized in `results/summary.csv`. Development-selection metrics must not be described as test metrics.
+The saved student and RGP results are summarized in the README and `results/summary.csv`. Development-selection metrics must not be described as test metrics.
 
 ## Reproduce the main results table
 
@@ -41,7 +43,7 @@ python scripts/reproduce_table.py \
   --out "$PROJECT_ROOT/final_evaluation/seed_0/reproduced_raw"
 ```
 
-The script needs the manifest and every referenced per-condition NPZ logit file on Drive. It validates common IDs and labels, clean plus all 75 corruption conditions, and artifact metadata before writing CSV and LaTeX tables. To reproduce the secondary temperature-scaled table, use `scaled_manifest.csv` and a separate output directory. Table analysis is CPU-only; rerunning the locked model inference requires the GPU notebook.
+The script needs the manifest and every referenced per-condition NPZ logit file on Drive. It validates the common IDs and labels, clean plus all 75 corruption conditions, and artifact metadata before writing CSV and LaTeX tables. To reproduce the secondary temperature-scaled table, use `scaled_manifest.csv` and a separate output directory. Table analysis is CPU-only; rerunning the locked model inference requires the GPU notebook.
 
 ## Recorded environment
 
@@ -52,7 +54,7 @@ The saved seed-0 teacher run records Python 3.13.16, PyTorch 2.14.1+cu130, torch
 - Dense teacher: 86,869,357 exported bytes, 88.60% clean accuracy, 68.24% mean accuracy over 75 corruption conditions.
 - Weight-only INT8 PTQ: 22,349,959 bytes, 88.60% clean accuracy, 68.23% mean corruption accuracy. This was the strongest compression result in this run.
 - Recovered global pruning: 21,717,338 bytes and 44.75% clean accuracy.
-- The RGP and random-control exports have identical survivor counts, SHA256 (3706a1fda0db35d4c7ea2b6f7098ee3e10474c6debf11c3a32f5e672f7d22283), and logits across all 76 conditions. They are one predictor, not independent arms. RGP did not improve held-out accuracy or Brier over the recovered global/clean-only model.
+- The RGP and random-control exports have identical survivor counts, SHA256 (`3706a1fda0db35d4c7ea2b6f7098ee3e10474c6debf11c3a32f5e672f7d22283`), and logits across all 76 conditions. They are one predictor, not independent arms. RGP did not improve held-out accuracy or Brier over the recovered global/clean-only model.
 - Sparse and quantized artifacts were reloaded into dense FP32 execution for evaluation. The measured file-size savings do not establish lower latency or hardware acceleration.
 
 ## Data and citation
