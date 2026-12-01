@@ -15,8 +15,9 @@ The Colab notebooks are numbered and should be run in order when reproducing fro
 - `scripts/reproduce_table.py`: CPU utility that recreates the raw/scaled summary tables from the locked manifest and saved logits.
 - `scripts/demo.py`: offline Streamlit inference demo. The repository does not include TorchScript model exports or `deployment.json`; live inference must be verified after those are supplied.
 - `paper/`: CVPR paper and supplementary sources, bibliography, generated results table.
-  The current `main.tex` includes the final abstract, RQ3 wording, full workflow figure caption, measured table, and latest findings. It compiles in the Codex LaTeX editor. The repo does not include a report PDF because available PDF exports predate these source edits.
-- `F459_TermII_Team_12_final.pptx`: final presentation deck supplied by the team.
+  The current `main.tex` includes the final abstract, RQ3 wording, full workflow figure caption, measured table, and latest findings. It compiles in the Codex LaTeX editor. The final main paper and supplementary PDFs are included at the repository root.
+- `F459_TermII_Team_12_final.pptx` and `F459_TermII_Team_12_slides.pdf`: final editable presentation and matching PDF export.
+- `F459_TermII_Team_12.pdf` and `F459_TermII_Team_12_supplementary.pdf`: final main paper and supplementary PDF.
 - `environment/seed0_training_environment.json`: recorded teacher-training environment from the supplied Drive archive.
 
 ## Run the notebooks
