@@ -1,0 +1,70 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[pagenumbers]{cvpr}
+\ifdefined\XeTeXversion
+\font\elvbf=ptmb8t scaled 1100
+\font\tenbf=ptmb8t scaled 1000
+\fi
+\usepackage{amsmath,amssymb,booktabs,array}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\title{Shrinking the Giants: Do Compressed Vision Transformers Stay Calibrated under Corruption Shift?}
+\author{Lavanya Bhatia \qquad Vismaya Unnikrishnan\\Team 12, BITS F459 Computer Vision\\BITS Pilani, Dubai Campus}
+\begin{document}
+\maketitle
+\begin{center}\textbf{Supplementary Material: Measured Scope and Additional Results}\end{center}
+\section{Evaluation Scope}
+All reported results are from seed 0. Clean CIFAR-100 evaluation uses the same predeclared 2,000-image class-balanced subset (20 images per class) for all models. CIFAR-100-C evaluation covers the 15 corruption types at five severities, 75 conditions total. The weather/digital group contains 40 conditions: snow, frost, fog, brightness, contrast, elastic transform, pixelate, and JPEG compression. The remaining 35 noise and blur conditions are also included in the all-corruption macro-average. Metrics are computed independently per condition before macro-averaging. The results are not full-test estimates and one seed does not permit between-seed variance estimates.
+
+Temperature is fit per model on 1,500 images from the CIFAR-100 training set's temperature partition. This is development calibration, not an independent held-out test calibration set. Raw metrics are primary. The scaled-output CSV exists in the run package; no scaled values are interpreted here.
+\section{Artifact Storage}
+The dense reference has 86,869,357 bytes. All compressed exports are marked as meeting the fixed storage interval. Files are uncompressed NPZ artifacts; CSR models are reloaded into dense FP32 tensors for inference, so these numbers measure exported file size only.
+\begin{table}[t]
+\centering\small
+\caption{Exact exported bytes; compressed arms are within the target interval.}
+\begin{tabular}{@{}lrr@{}}\toprule
+Artifact & Bytes & Dense ratio\\\midrule
+Dense teacher & 86,869,357 & 1.00$\times$\\
+Global pruning & 21,717,338 & 4.00$\times$\\
+INT8 PTQ & 22,349,959 & 3.88$\times$\\
+CE Tiny & 22,227,509 & 3.91$\times$\\
+KD Tiny & 22,227,509 & 3.91$\times$\\
+RGP & 21,717,339 & 4.00$\times$\\
+Clean-only & 21,717,338 & 4.00$\times$\\
+Random-labelled & 21,717,339 & 4.00$\times$\\\bottomrule
+\end{tabular}
+\end{table}
+\section{Held-Out Weather/Digital Results}
+Table values are macro-averages over the 40 held-out weather/digital corruption/severity conditions. Accuracy is percent, ECE is percentage points, BS is unnormalized multiclass Brier score, and AURC is the discrete risk--coverage area. One seed is shown; no SD is available.
+\begin{table*}[t]
+\centering\small
+\caption{Raw prediction metrics on the 40 held-out weather/digital conditions, 2,000 images per condition, seed 0.}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Model & Accuracy & NLL & BS & ECE (pp) & AURC\\\midrule
+Dense teacher & 75.655 & 1.162 & 0.3763 & 13.569 & 0.0860\\
+Global pruning & 33.781 & 2.674 & 0.7986 & 6.058 & 0.4639\\
+INT8 PTQ & 75.651 & 1.162 & 0.3764 & 13.557 & 0.0859\\
+CE Tiny & 69.123 & 1.285 & 0.4411 & 11.089 & 0.1251\\
+KD Tiny & 69.716 & 1.483 & 0.4703 & 17.357 & 0.1245\\
+RGP & 32.980 & 2.694 & 0.8058 & 6.345 & 0.4750\\
+Clean-only & 33.781 & 2.674 & 0.7986 & 6.058 & 0.4639\\
+Random-labelled & 32.980 & 2.694 & 0.8058 & 6.345 & 0.4750\\\bottomrule
+\end{tabular}
+\end{table*}
+\section{Allocation Audit}
+The clean-only search accepted no moves; consequently its exported predictor is exactly the recovered global-pruning parent. The RGP and random-labelled searches ended with the same survivor-count vector:
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Block & Survivors & Block & Survivors\\\midrule
+0 & 167163 & 6 & 221337\\
+1 & 164933 & 7 & 233365\\
+2 & 167402 & 8 & 257559\\
+3 & 175990 & 9 & 250447\\
+4 & 186223 & 10 & 244778\\
+5 & 208557 & 11 & 171134\\\bottomrule
+\end{tabular}
+\end{center}
+Their artifact SHA256 is identical, and the saved logits are bitwise identical for the clean condition and all 75 corruption conditions. Thus they count as one resulting predictor, not an independent RGP-versus-random comparison. RGP also has lower held-out accuracy and higher held-out Brier/AURC than the clean-only/global parent in this run. Its lower ECE does not indicate better overall performance given the much lower accuracy and worse NLL, Brier, and AURC.
+\section{Reproduction and Demonstration}
+The Step 7 evaluation saves an experiment lock, test IDs, artifact hashes, per-model logits, calibration files, and raw/scaled manifests. The CPU table utility validates the common IDs and labels and produces the main CSV and LaTeX table from logits. Report the GPU/software versions and exact run command from the saved lock in the final repository README. The demo should load the frozen models and accept a new local image; a single unlabeled image illustrates predictions but cannot estimate calibration.
+\end{document}

@@ -1,0 +1,149 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[pagenumbers]{cvpr}
+\ifdefined\XeTeXversion
+  \font\elvbf=ptmb8t scaled 1100
+  \font\tenbf=ptmb8t scaled 1000
+\fi
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\def\paperID{12}
+\def\confName{F459 Term II}
+\def\confYear{2026}
+\title{Shrinking the Giants: Do Compressed Vision Transformers Stay Calibrated under Corruption Shift?}
+\author{Lavanya Bhatia \qquad Vismaya Unnikrishnan\\Team 12, BITS F459 Computer Vision\\BITS Pilani, Dubai Campus\\{\tt\small \{f20240350, f20240349\}@dubai.bits-pilani.ac.in}}
+\begin{document}
+\maketitle
+\begin{abstract}
+A compressed classifier can retain accuracy while assigning unreliable confidence to degraded images. We retain the registered comparison of pruning, quantization, and distillation at matched exported storage and add an allocation method within its pruning branch. We evaluate reliability-guided blockwise pruning (RGP), which redistributes a fixed survivor count across transformer blocks using a bounded development search. Experiments use one seed and a class-balanced 2,000-image test subset, with all 75 CIFAR-100-C corruption/severity conditions. Weight-only INT8 PTQ retained dense-model accuracy at roughly one quarter (25.7\%) of the dense model's exported bytes (22.35 MB versus 86.87 MB). Recovered global pruning and student models had larger accuracy losses. RGP did not improve held-out Brier score over the clean-only control; the random control was the same exported model as RGP. The results do not support a general reliability improvement from RGP.
+\end{abstract}
+\section{Motivation and Research Questions}
+A classifier reporting 90\% confidence should be correct on roughly nine out of ten comparable predictions. Compression changes both predictions and their confidence. Accuracy alone cannot establish reliability, while equal parameter counts need not imply equal exported storage. Our original matched-storage benchmark remains useful as context, but a method that acts on the observed reliability damage provides a stronger technical contribution.
+We ask: (RQ1) at fixed storage, can redistributing sparsity across DeiT blocks improve reliability relative to global magnitude pruning? (RQ2) does selection using noise and blur transfer to weather and digital corruptions excluded from development? (RQ3) do any benefits survive development-set temperature scaling and improve the ability to reject incorrect predictions? A negative result on any question will be reported.
+Our proposed contributions are: (1) a reproducible, forward-only block-allocation search with a fixed surviving-weight budget and clean-accuracy floor; (2) controls isolating the allocation objective from architecture, storage, search budget, and recovery training; and (3) a diagnosis of calibration repair and selective prediction across held-out corruption families. ``Reliability-guided'' describes the objective, not an established guarantee or a claim of first-ever uncertainty-aware pruning.
+\section{Related Work and Scope}
+\textbf{Compression.} Deep Compression combines pruning, quantization, and coding~\cite{han}; integer quantization~\cite{jacob} and knowledge distillation~\cite{hinton} provide complementary compression families. DeiT supplies the backbone and student architectures~\cite{deit}. Pruning-versus-quantization comparisons~\cite{kuzmin} motivate retaining both branches. We use simple magnitude pruning, weight-only INT8 quantization, and response-based student distillation so that the implementation of each baseline is explicit.
+\textbf{Predictive reliability.} Guo et al. study calibration and temperature scaling~\cite{guo}; common-corruption evaluation follows Hendrycks and Dietterich~\cite{hendrycks}. Mitra et al. directly evaluate calibration and corruption robustness of pruned CNNs~\cite{mitra}. We do not claim that measuring calibration after compression is new.
+\textbf{Closest methodological overlap.} CASQ measures configuration-dependent accuracy damage for mixed-precision ViT allocation~\cite{casq}. Calibration Bottleneck studies how representations affect post-hoc calibratability~\cite{bottleneck}. RGP instead searches blockwise unstructured sparsity using the maximum Brier score across development conditions, with fixed surviving-weight counts, actual-byte verification, and held-out-family transfer. These are distinctions to test, not proof of global novelty. Brier score measures probabilistic prediction quality, combining calibration and discrimination; ECE and recalibration diagnostics are therefore evaluated separately.
+\begin{table*}[t]
+\centering\small
+\caption{How the expanded study differs from its closest reference points.}
+\begin{tabular}{@{}p{1.15in}p{2.1in}p{3.0in}@{}}\toprule
+Reference point & Existing contribution & Proposed additional question\\\midrule
+Submitted Team 12 proposal & Matched-storage comparison of three compression families & Can a reliability objective choose better blockwise sparsity?\\
+Mitra et al.~\cite{mitra} & Pruned CNN calibration and corruption evaluation & Does a controlled ViT allocation rule transfer across corruption families?\\
+CASQ~\cite{casq} & Measured sensitivity for mixed-precision allocation & Does worst-condition Brier selection improve sparse ViT reliability at equal bytes?\\
+Calibration Bottleneck~\cite{bottleneck} & Representation calibratability and training method & How much sparse-model damage remains after clean-only recalibration?\\\bottomrule
+\end{tabular}
+\end{table*}
+\section{Data, Backbone, and Leakage Controls}
+We use CIFAR-100~\cite{kriz}. A seed-12 stratified split reserves 50 images per class: 45,000 optimization images and 5,000 development images. These are partitioned without overlap into $D_{\mathrm{search}}$ (20/class; 2,000), $D_{\mathrm{select}}$ (15/class; 1,500), and $D_{\mathrm{temp}}$ (15/class; 1,500). Allocation uses only $D_{\mathrm{search}}$; checkpoint selection uses $D_{\mathrm{select}}$. The temperature subset comes from the CIFAR-100 training set, so calibration is development-only, not an independent test calibration set. Final evaluation uses 20 of the 100 official test images per class (2,000 total), selected with a fixed seed-12 procedure before inference. Identical IDs are used for every model and corruption condition; results therefore describe this subset, not the full 10,000-image test set.
+Search on a fixed, class-balanced 500-image subset (five/class) of $D_{\mathrm{search}}$. Its seven conditions are clean plus Gaussian noise and Gaussian blur at three fixed strengths each. On 32-pixel images in $[0,1]$, noise standard deviations are $\{0.03,0.06,0.09\}$, clipped to $[0,1]$; blur standard deviations are $\{0.5,1.0,1.5\}$ pixels using a seven-pixel kernel with reflected boundaries. Cache transform seeds and apply corruption before resizing. These settings are design choices, not claimed to reproduce CIFAR-100-C severities. Freeze them before search.
+Use all 15 standard CIFAR-100-C types and five severities~\cite{cifar100c,hendrycks}. Predeclare weather (snow, frost, fog, brightness) and digital (contrast, elastic transform, pixelate, JPEG compression) as held-out families: eight types and 40 conditions. Noise/blur results are reported separately as development-family evaluation. No CIFAR-100-C test labels or test logits enter model selection. The final experiment manifest must explicitly record full versus subset testing. Synthetic development and benchmark arrays use disjoint underlying images. Respect dataset and checkpoint terms and retain attribution; do not bundle dataset images with code.
+Use non-distilled ImageNet-1K \texttt{deit\_small\_patch16\_224.fb\_in1k}, replacing its head with 100 classes. Record timm/version and checkpoint hashes. Completed runs use seed 0 only: a 20-epoch teacher, ten-epoch sparse recovery, and paired ten-epoch DeiT-Tiny CE/KD students. No additional training seeds were run. Training uses padded crops and horizontal flips at $32\times32$, then bicubic resizing to $224\times224$ and ImageNet normalization; evaluation omits augmentation. AdamW uses batch 128, teacher LR $5\times10^{-5}$, weight decay 0.05, two warm-up epochs, and cosine decay. Disable mixup, cutmix, label smoothing, and stochastic depth. Save optimizer, scheduler, and RNG state.
+\section{Reliability-Guided Blockwise Pruning}
+\subsection{Storage representation and initialization}
+Prune only attention and MLP matrix weights in the 12 transformer blocks: qkv, attention projection, fc1, and fc2. Biases, layer norms, patch embedding, positional embeddings, class token, and head remain dense. Let $P_\ell$ count eligible weights in block $\ell$, $P=\sum_\ell P_\ell$, and $k_\ell$ be its surviving-weight count. For each block retain the $k_\ell$ largest absolute pretrained/fine-tuned teacher weights, using flattened index to break ties. The original teacher and recovered global-pruning checkpoints are fixed throughout allocation search. RGP search is performed after the ten-epoch global-pruning recovery.
+Export FP32 surviving values with INT32 CSR indices and row pointers. With $K=\sum_\ell k_\ell$, dense bytes $D$, total row-pointer entries $R$, and metadata/container bytes $H$,
+\begin{equation}
+S(\mathbf{k})=8K+4R+D+H.
+\label{eq:bytes}
+\end{equation}
+Eight bytes comprise one FP32 value and one INT32 column index. Keep matrix shapes and metadata fields fixed. Store 12 counts in fixed-width fields; exclude optimizer states and teacher weights. Count actual nonzeros, not just mask entries; replace any originally zero selected value by the next eligible nonzero and record exceptions. Export verification, rather than nominal sparsity, determines success.
+Let $S_0$ be the dense reference export, $B=S_0/4$, and accept $[0.95B,1.05B]$ without padding. Find a global-magnitude baseline mask and feasible $K$ using export-only bisection. Its per-block counts initialize $\mathbf{k}^{(0)}$. Ignoring dense tensors and overhead would give $8(1-r)P=4P/4$, hence 87.5\% sparsity; actual requirements differ. If the byte target is infeasible or accuracy collapses, report failure; do not silently change the primary target.
+\subsection{Objective and accuracy constraint}
+For model probabilities $p_{ic}$ and one-hot labels $y_{ic}$ on condition $g$, define the unnormalized multiclass Brier score:
+\begin{equation}
+\mathrm{BS}_g(\mathbf{k})=\frac{1}{N_g}\sum_{i=1}^{N_g}\sum_{c=1}^{100}(p_{ic}-y_{ic})^2.
+\label{eq:brier}
+\end{equation}
+Its range is $[0,2]$; lower is better. Use the seven development conditions $\mathcal G_{\mathrm{dev}}$ to select allocation:
+\begin{equation}
+\begin{aligned}
+\min_{\mathbf{k}}\quad &J(\mathbf{k})=\max_{g\in\mathcal G_{\mathrm{dev}}}\mathrm{BS}_g(\mathbf{k})\\
+\text{subject to}\quad &\sum_\ell k_\ell=K,\quad 0\le k_\ell\le P_\ell,\\
+&A_{\mathrm{clean}}(\mathbf{k})\ge A_{\mathrm{clean}}(\mathbf{k}^{(0)})-1,\\
+&0.95B\le S(\mathbf{k})\le1.05B.
+\end{aligned}
+\label{eq:objective}
+\end{equation}
+Accuracy $A$ is expressed in percentage points. In the implemented post-recovery search, the floor is one point below the recovered global parent accuracy on the same 500 search images. It is a development constraint, not a bound on test accuracy. The search adds no training epochs.
+\subsection{Bounded swap search}
+After recovery, define the candidate pool from recovered values at original survivors and original dense-teacher values at initially pruned positions; other tensors remain at recovered values. Within each block, rank this pool by original teacher magnitude and initialize counts to reproduce the recovered global parent exactly. Set $\delta=\max(1,\lfloor0.001P\rfloor)$ once; transfer exactly $\delta$ survivors from donor block $b$ to recipient $a$. This changes only $(k_a,k_b)$ while maintaining $K$. At round $t\in\{0,1,2\}$, evaluate ordered pairs $a=0,\ldots,11$ with $b=(a+d)\bmod12$, where $d\in\{t+1,t+6\}$. At most 24 candidates per round and 72 overall are evaluated, without gradients. Skip infeasible counts; do not clip the transfer amount. Fix augmentation draws across candidates.
+Choose the feasible candidate with the lowest $J$. Accept only a decrease greater than $10^{-6}$; break ties by lower clean NLL, then lexicographic $(a,b)$. Stop after three rounds or when no candidate improves the objective. Export/reload the accepted final mask and verify bytes and logits. The search is local and can stop at its initial solution; no global optimality is claimed. It evaluates joint block changes but does not fully model all block interactions.
+\subsection{Recovery and allocation protocol}
+All sparse allocations use the recovered global model as the common parent. The global-pruning baseline is the recovered parent itself. RGP, clean-only, and random allocation are post-recovery searches; no additional recovery training is applied. This run uses seed 0 only, with no allocation transfer to other seeds. Masks and exported nonzeros are audited at fixed $K$.
+\begin{figure*}[t]
+\centering\resizebox{\textwidth}{!}{\input{figures/architecture.tex}}
+\caption{Full experiment workflow. The fine-tuned DeiT-Small teacher supplies the PTQ, pruning/RGP, and paired Tiny-student branches. Allocation search uses development images only after global-pruning recovery; temperature fitting uses a separate development partition of the training set. Held-out test scores do not feed back into search.}
+\end{figure*}
+\section{Baselines and Diagnostic Evaluation}
+\subsection{Primary and contextual arms}
+The benchmark contains dense teacher, recovered global pruning, PTQ, KD Tiny, CE Tiny, RGP, clean-only, and random-labelled outputs. Each compressed export met the byte interval. The clean-only search accepted zero moves, so its artifact equals the recovered global baseline. RGP and random search produced the same final count vector and SHA256; their logits are identical on all test conditions, so they are one predictor rather than independent method/control outcomes. The random arm selects among feasible scheduled moves using the fixed seed-12 RNG. All sparse allocations share the same recovered parent and $K$.
+The single-seed implementation includes weight-only INT8 PTQ, KD DeiT-Tiny, and CE-only Tiny. The architectures and training differ, so comparisons across those arms describe this benchmark rather than isolate one compression operation. PTQ stores $s_c=\max_j|w_{c,j}|/127$, $q_{c,j}=\mathrm{clip}(\mathrm{round}(w_{c,j}/s_c),-127,127)$ with ties-to-even and $s_c=1$ for zero channels; reload $\hat w_{c,j}=s_cq_{c,j}$. Quantize attention, MLP, patch embedding, and head weights; count FP32 scales and retained dense tensors. No activation-calibration images or native INT8 speedup are claimed.
+KD and CE Tiny share initialization and ten training epochs. With $p_j^\tau=\mathrm{softmax}(z_j/\tau)$, $p_S=\mathrm{softmax}(z_S)$, $\tau=4$, and $\alpha=0.5$,
+\begin{equation}
+\mathcal L=(1-\alpha)\mathrm{CE}(y,p_S)+\alpha\tau^2\mathrm{KL}(p_T^\tau\Vert p_S^\tau).
+\end{equation}
+Use natural logs, sum KL over classes, average over examples, and detach the teacher. CE uses temperature one. Only the student is deployed. Unmatched contextual exports stay visibly unmatched.
+\subsection{Metrics and recalibration}
+Top-1 accuracy is $100N^{-1}\sum_i\mathbf1[\arg\max_cp_{ic}=y_i]$; NLL is $-N^{-1}\sum_i\log p_{i,y_i}$, calculated using log-softmax. Confidence is $c_i=\max_cp_{ic}$. Use $I_1=[0,1/15]$ and $I_m=((m-1)/15,m/15]$ for $m=2,\ldots,15$. For $B_m=\{i:c_i\in I_m\}$,
+\begin{equation}
+\mathrm{ECE}_{\mathrm{pp}}=100\sum_{m=1}^{15}\frac{|B_m|}{N}|\mathrm{acc}(B_m)-\mathrm{conf}(B_m)|.
+\end{equation}
+Bin statistics are mean correctness and mean confidence; empty bins contribute zero. ECE is an estimator affected by binning and sample size. Report BS, NLL, ECE, and accuracy jointly. Macro-average separate corruption/severity scores; never pool ECE bins. Report the 40 held-out conditions as the primary transfer endpoint, the 35 noise/blur conditions separately, and all 75 as context.
+Fit one positive temperature per evaluated model using only $D_{\mathrm{temp}}$:
+\begin{equation}
+\hat T=\arg\min_{T>0}-\frac1{|D_{\mathrm{temp}}|}\sum_i\log\mathrm{softmax}(z_i/T)_{y_i}.
+\end{equation}
+Optimize $\log T$ with a preregistered bound $T\in[0.05,20]$; report boundary solutions. Freeze it across every corruption. Raw metrics are primary; scaled metrics diagnose repairability. Temperature scaling preserves argmax labels but can change cross-example maximum-softmax confidence rankings in multiclass classification. Here $D_{\mathrm{temp}}$ is the training-data development partition, not an independent calibration test set.
+For selective prediction, sort each condition's examples by decreasing confidence, breaking ties by fixed image index. At coverage $k/N$, risk is
+\begin{equation}
+R_k=\frac1k\sum_{j=1}^k\mathbf1[\hat y_{(j)}\ne y_{(j)}],\qquad
+\mathrm{AURC}=\frac1N\sum_{k=1}^N R_k.
+\end{equation}
+Report AURC for raw and scaled scores. This discrete convention is fixed across arms; it estimates empirical selective performance, not a deployment guarantee.
+\subsection{Decision criteria and ablations}
+The intended success criterion was lower held-out-family BS than global pruning without a clean accuracy drop over one point. This one-seed experiment cannot estimate between-seed variance or support significance claims. Compare against clean-only allocation before attributing gains to corruption-aware selection. The random-control export is identical to RGP by selected counts, SHA256, and logits.
+The planned ablations comparing mean versus maximum Brier, initial versus selected masks, and alternate recovery timing were not run. They remain future work.
+\begin{table*}[t]
+\centering\small
+\caption{Raw-prediction results on the fixed 2,000-image class-balanced CIFAR-100 test subset and macro-averaged 75 CIFAR-100-C conditions. One seed ($n=1$); no between-seed SD is estimable. Acc.: top-1 percentage; ECE: percentage points; BS: unnormalized multiclass Brier score.}
+\label{tab:main}
+\IfFileExists{results/main_table.tex}{\input{results/main_table.tex}}{\begin{tabular}{@{}lcccccc@{}}\toprule
+Model & Seeds & Clean acc. & Corrupt acc. & ECE & NLL & BS\\\midrule
+Dense teacher & 0 & -- & -- & -- & -- & --\\
+Global pruning & 0 & -- & -- & -- & -- & --\\
+INT8 PTQ & 0 & -- & -- & -- & -- & --\\
+KD Tiny & 0 & -- & -- & -- & -- & --\\
+CE Tiny & 0 & -- & -- & -- & -- & --\\
+RGP & 0 & -- & -- & -- & -- & --\\
+Clean-only control & 0 & -- & -- & -- & -- & --\\
+Random control & 0 & -- & -- & -- & -- & --\\\bottomrule\end{tabular}}
+\end{table*}
+\section{Experiments}
+\textbf{Completed scope.} Seed 0 includes the 20-epoch dense teacher, export-matched global pruning with ten recovery epochs, W8A32 weight-only PTQ, paired ten-epoch CE/KD Tiny students, and three post-recovery allocation outputs (RGP, clean-only, random). Evaluation covers 2,000 fixed clean test images and all 75 CIFAR-100-C conditions for each of eight model labels: 608 model-condition evaluations. This is a one-seed subset study, not the planned three-seed/full-test protocol.
+\textbf{Reproducibility.} Split indices, artifact hashes, test IDs, calibration records, raw logits, and condition IDs are saved with the run. The table utility validates common IDs and labels, computes per-condition metrics, and emits CSV/LaTeX tables. CSR and INT8 exports are reloaded into FP32 execution; byte savings do not establish runtime acceleration. The temperature-fitting images belong to the development training set. State the one-seed, subset, and calibration scope in the repository README.
+\section{Results}
+Table~\ref{tab:main} reports raw metrics, macro-averaged separately over 75 corruption/severity conditions. PTQ closely matches the dense teacher: both reach 88.6\% clean accuracy and about 68.23\% corruption accuracy. PTQ occupies 22.35 MB versus 86.87 MB for the dense reference, a 3.88$\times$ reduction in exported bytes.
+
+Recovered global pruning has 44.75\% clean accuracy and 30.13\% mean corruption accuracy at 21,717,338 bytes. CE Tiny and KD Tiny reach 84.8\% and 85.65\% clean accuracy, respectively, at 22,227,509 bytes. RGP and random-labelled exports each occupy 21,717,339 bytes; all compressed artifacts are within the declared matching interval. The dense reference is 86,869,357 bytes and PTQ is 22,349,959 bytes. In this run CE has lower aggregate raw corruption NLL, Brier, and ECE than KD. These are descriptive single-seed results.
+
+RGP and random-control artifacts have the same selected block counts, SHA256, and bitwise-identical logits on all 76 conditions. Their mean corruption Brier is 0.8327, worse than clean-only control (0.8291); held-out-family Brier is 0.8058 versus 0.7986. RGP/random clean accuracy is 43.3\% versus 44.75\% for clean-only, and mean corruption accuracy is 29.59\% versus 30.13\%. Thus this evaluation shows no RGP advantage over clean-only control, and the duplicate random artifact cannot serve as an independent comparison. Lower ECE for these weak sparse models must not be read as better overall reliability: accuracy, NLL, Brier, and AURC are worse than for dense/PTQ. All compressed artifacts were marked within the byte-matching interval. Raw results are primary; temperature-scaled metrics are secondary and should only be reported after checking their generated table.
+\section{Discussion}
+In this seed-0 subset evaluation, PTQ preserves dense-model accuracy at substantially lower exported storage, while recovered global pruning and the Tiny students show larger degradation. RGP does not improve test Brier or accuracy over the clean-only allocation. Its random-control artifact is identical, so this run cannot establish that the RGP-selected allocation is better than a distinct random allocation. The development objective did not translate into a held-out reliability gain. Accuracy, Brier/NLL, ECE, and AURC together caution against interpreting lower ECE alone as improvement. These findings are descriptive for one seed and a 2,000-image subset; they do not establish significance or full-test behavior.
+\section{Limitations}
+The study uses one training seed and 2,000 of 10,000 clean test images, so between-seed variance and full-test performance are unknown. Temperature is fitted on a 1,500-image partition of CIFAR-100 training data rather than an external calibration set. RGP was selected on a small synthetic development subset and did not improve the measured held-out results. The random-control arm shares the exact RGP artifact and is not an independent control. Sparse and quantized artifacts were reloaded into dense FP32 execution; storage reductions do not demonstrate latency or memory improvements on sparse/INT8 hardware. An image-upload demo is illustrative and is not a calibration evaluation.
+\section{Conclusion}
+On the evaluated seed-0 class-balanced test subset, weight-only INT8 PTQ retained dense-model accuracy at roughly 3.9$\times$ smaller exported storage. Recovered global pruning and the Tiny students lost more accuracy, while post-recovery RGP failed to improve held-out Brier or accuracy over the clean-only control. RGP and random control were identical exports, limiting the allocation comparison. These results do not support a claim that the proposed reliability-guided allocation improves corruption robustness; confirmation across independent seeds and the full test set remains future work.
+
+{\small
+\bibliographystyle{ieeenat_fullname}
+\bibliography{references}
+}
+\end{document}
