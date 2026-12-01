@@ -1,28 +1,28 @@
 \begin{tikzpicture}[font=\sffamily\scriptsize,>=Latex,
-source/.style={draw,rounded corners,align=center,text width=2.45cm,minimum height=1.05cm,inner sep=4pt},
-branch/.style={draw,rounded corners,align=center,text width=2.15cm,minimum height=0.92cm,inner sep=4pt},
-allocation/.style={draw,rounded corners,align=center,text width=2.35cm,minimum height=1.05cm,inner sep=4pt},
-student/.style={draw,rounded corners,align=center,text width=3.05cm,minimum height=1.05cm,inner sep=4pt},
-evaluation/.style={draw,rounded corners,align=center,text width=2.65cm,minimum height=4.15cm,inner sep=5pt},
-calibration/.style={draw,rounded corners,align=center,text width=2.65cm,minimum height=0.85cm,inner sep=4pt},
+source/.style={draw,rounded corners,align=center,text width=2.55cm,minimum height=1.1cm,inner sep=4pt},
+box/.style={draw,rounded corners,align=center,text width=2.8cm,minimum height=0.95cm,inner sep=4pt},
+allocation/.style={draw,rounded corners,align=center,text width=2.95cm,minimum height=1.15cm,inner sep=4pt},
+student/.style={draw,rounded corners,align=center,text width=3.8cm,minimum height=1.2cm,inner sep=4pt},
+evaluation/.style={draw,rounded corners,align=center,text width=3.05cm,minimum height=5.15cm,inner sep=5pt},
+calibration/.style={draw,rounded corners,align=center,text width=3.05cm,minimum height=0.8cm,inner sep=4pt},
 flow/.style={->,thick},
 distill/.style={->,thick,dashed}]
 
-\node[source,fill=blue!7] (teacher) at (0,0) {ImageNet-pretrained DeiT-Small\\Fine-tuned 20 epochs on CIFAR-100};
+\node[source,fill=blue!7] (teacher) at (0,0) {ImageNet-pretrained DeiT-Small\\Fine-tuned for 20 epochs on CIFAR-100};
 
-\coordinate (bus) at (2.1,0);
-\coordinate (top) at (2.1,2.0);
-\coordinate (bottom) at (2.1,-2.0);
+\coordinate (bus) at (2.2,0);
+\coordinate (top) at (2.2,2.15);
+\coordinate (bottom) at (2.2,-2.15);
 \draw[thick] (teacher.east) -- (bus);
 \draw[thick] (top) -- (bottom);
 
-\node[branch,fill=teal!10] (ptq) at (4.35,2.0) {Weight-only INT8 PTQ\\No additional training};
-\node[branch,fill=green!8] (prune) at (4.35,0) {Global magnitude pruning\\Matched byte budget};
-\node[branch,fill=green!14] (recover) at (7.25,0) {Fixed-mask recovery\\10 epochs};
-\node[allocation,fill=orange!12] (alloc) at (10.35,0) {Post-recovery allocation\\RGP, clean-only, random\\Fixed survivor count; no training};
-\node[student,fill=blue!7] (students) at (7.25,-2.0) {Paired DeiT-Tiny students\\Same initialization and schedule\\CE-only versus teacher-logit KD};
-\node[evaluation,fill=gray!8] (eval) at (14.0,0) {Locked evaluation\\2,000-image clean test subset\\All 75 CIFAR-100-C conditions\\Per-condition metrics};
-\node[calibration,fill=yellow!12] (temperature) at (14.0,-3.05) {Temperature fit on training-development data};
+\node[box,fill=teal!10] (ptq) at (4.55,2.15) {Weight-only INT8 PTQ\\No additional training};
+\node[box,fill=green!8] (prune) at (4.55,0) {Global magnitude pruning\\Matched byte budget};
+\node[box,fill=green!14] (recover) at (7.65,0) {Fixed-mask recovery\\10 epochs};
+\node[allocation,fill=orange!12] (alloc) at (10.95,0) {Post-recovery allocation\\RGP, clean-only, random\\Fixed survivor count; no training};
+\node[student,fill=blue!7] (students) at (7.65,-2.15) {Paired DeiT-Tiny students\\Same initialization and schedule\\CE-only compared with teacher-logit KD};
+\node[evaluation,fill=gray!8] (eval) at (15.05,0) {Locked evaluation\\2,000-image clean test subset\\All 75 CIFAR-100-C conditions\\Per-condition metrics};
+\node[calibration,fill=yellow!12] (temperature) at (15.05,-3.45) {Temperature fit on training-development data};
 
 \draw[flow] (top) -- (ptq.west);
 \draw[flow] (bus) -- (prune.west);
@@ -32,7 +32,8 @@ distill/.style={->,thick,dashed}]
 \draw[flow] (ptq.east) -- (eval.west |- ptq.east);
 \draw[flow] (alloc.east) -- (eval.west);
 \draw[flow] (students.east) -- (eval.west |- students.east);
-\draw[distill] (teacher.south) -- ++(0,-1.75) -| (students.south);
-\node[font=\sffamily\tiny,fill=white,inner sep=1pt] at (3.8,-3.48) {Teacher soft targets used only by KD student};
+
+\draw[distill] (teacher.north) -- ++(0,2.65) -| (students.north);
+\node[font=\sffamily\tiny,fill=white,inner sep=2pt] at (5.3,3.45) {Teacher logits provide KD soft targets};
 \draw[flow] (temperature.north) -- (eval.south);
 \end{tikzpicture}
