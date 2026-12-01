@@ -1,0 +1,25 @@
+# Datasets and experiment outputs
+data/
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
+*.tar
+*.tar.gz
+runs/
+checkpoints/
+weights/
+logs/
+results/raw/
+results/logits/
+
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.DS_Store
+deployment.json
